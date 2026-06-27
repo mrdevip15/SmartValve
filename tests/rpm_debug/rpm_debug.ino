@@ -14,6 +14,7 @@
 #define RPM_PPR         1
 #define SAMPLE_INTERVAL 100UL   // Ambil sampel setiap 100ms (10x lebih cepat)
 #define AVG_WINDOW      10      // Gunakan 10 sampel terakhir (10 x 100ms = 1 detik total)
+#define LCD_INTERVAL    300UL   // Update LCD setiap 300ms
 
 // Filter Noise (10ms)
 #define RPM_DEBOUNCE_MICROS 10000 
@@ -27,6 +28,8 @@ volatile unsigned long lastPulseMicros = 0;
 uint16_t sampleBuffer[AVG_WINDOW];
 uint8_t bufferIdx = 0;
 uint32_t runningSum = 0;
+uint32_t currentRPM = 0;
+uint16_t lastPulses = 0;
 
 void countPulse() {
     unsigned long now = micros();
@@ -57,20 +60,10 @@ void setup() {
 }
 
 unsigned long lastSampleTime = 0;
-unsigned long seconds = 0;
-bool lastIRState = false;
+unsigned long lastLCDUpdate = 0;
 
 void loop() {
     unsigned long now = millis();
-    bool currentIR = digitalRead(IR_SENSOR_PIN);
-
-    // Cek State Fisik (Instan)
-    if (currentIR != lastIRState) {
-        lastIRState = currentIR;
-        lcd.setCursor(0, 1);
-        lcd.print(F("IR: "));
-        lcd.print(currentIR ? F("CLEAR (H)") : F("BLOCK (L)"));
-    }
 
     // Hitung Moving Average setiap 100ms
     if (now - lastSampleTime >= SAMPLE_INTERVAL) {
@@ -78,6 +71,8 @@ void loop() {
         uint16_t pulsesThisSample = pulseCount;
         pulseCount = 0;
         interrupts();
+
+        lastPulses = pulsesThisSample;
 
         // Update Moving Average
         runningSum -= sampleBuffer[bufferIdx];      // Kurangi sampel tertua
@@ -88,7 +83,7 @@ void loop() {
         // Rumus RPM: (Total Pulsa dalam 1 detik) * 60 / PPR
         // Karena window kita totalnya 1000ms (10 sampel x 100ms), 
         // runningSum sudah mewakili "pulsa per detik".
-        uint32_t rpm = (runningSum * 60UL) / RPM_PPR;
+        currentRPM = (runningSum * 60UL) / RPM_PPR;
         
         lastSampleTime = now;
 
@@ -96,15 +91,27 @@ void loop() {
         static unsigned long lastSerial = 0;
         if (now - lastSerial >= 500) {
             lastSerial = now;
-            Serial.print(F("RPM: ")); Serial.print(rpm);
+            Serial.print(F("RPM: ")); Serial.print(currentRPM);
             Serial.print(F(" | Sample_P: ")); Serial.print(pulsesThisSample);
             Serial.print(F(" | Sum_1s: ")); Serial.println(runningSum);
         }
+    }
+
+    // Update LCD setiap 300ms
+    if (now - lastLCDUpdate >= LCD_INTERVAL) {
+        lastLCDUpdate = now;
+        bool currentIR = digitalRead(IR_SENSOR_PIN);
 
         // Update LCD (Baris Atas)
         lcd.setCursor(0, 0);
         char row0[17];
-        snprintf(row0, sizeof(row0), "RPM:%-5lu P:%-3u", rpm, pulsesThisSample);
+        snprintf(row0, sizeof(row0), "RPM:%-5lu P:%-3u", currentRPM, lastPulses);
         lcd.print(row0);
+
+        // Update LCD (Baris Bawah)
+        lcd.setCursor(0, 1);
+        char row1[17];
+        snprintf(row1, sizeof(row1), "IR: %s", currentIR ? "CLEAR (H)" : "BLOCK (L)");
+        lcd.print(row1);
     }
 }
