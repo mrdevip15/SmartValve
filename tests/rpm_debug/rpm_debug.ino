@@ -16,8 +16,8 @@
 #define AVG_WINDOW      10      // Gunakan 10 sampel terakhir (10 x 100ms = 1 detik total)
 #define LCD_INTERVAL    300UL   // Update LCD setiap 300ms
 
-// Filter Noise (10ms)
-#define RPM_DEBOUNCE_MICROS 10000 
+// Filter Noise (1ms)
+#define RPM_DEBOUNCE_MICROS 1000 
 
 LiquidCrystal_I2C lcd(0x27, 16, 2);
 
