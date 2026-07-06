@@ -22,6 +22,7 @@
 // ==================== SERVO ====================
 #define SERVO_OPEN 0
 #define SERVO_CLOSE 100
+#define SERVO_HALF 50
 
 // ==================== KALIBRASI dB (MAX4466) ====================
 #define DB_REF 36.5f   // dB saat diam (matching user meter)
@@ -35,6 +36,7 @@
 #define RPM_THRESHOLD 1000
 #define RPM_OPEN_THRESHOLD 800 // RPM di bawah ini → buka (override hold)
 #define RPM_BURU_TRIGGER 1050  // RPM di atas ini → auto-switch ke BURU
+#define RPM_STOPPED 50         // RPM di bawah ini → motor berhenti (lampu merah)
 #define RPM_PPR 1 // Pulses Per Revolution
 
 // ==================== TIMING ====================
@@ -181,6 +183,7 @@ inline void servoWrite(int pos) {
 }
 inline void servoOpen() { servoWrite(SERVO_OPEN); }
 inline void servoClose() { servoWrite(SERVO_CLOSE); }
+inline void servoHalf() { servoWrite(SERVO_HALF); }
 
 void resetCycle() {
   cyclePhase = PHASE_IDLE;
@@ -197,6 +200,14 @@ void processMode() {
     currentMode = MODE_BURU;
     resetCycle();
     Serial.println(F("AUTO -> BURU"));
+  }
+
+  // Lampu merah: motor berhenti (RPM ~0) → servo setengah, reset cycle
+  bool rpmStopped = (currentRPM < RPM_STOPPED);
+  if (rpmStopped && (currentMode == MODE_NORMAL || currentMode == MODE_BURU)) {
+    cyclePhase = PHASE_IDLE;
+    servoHalf();
+    return; // skip state machine, tunggu RPM naik
   }
 
   switch (currentMode) {
