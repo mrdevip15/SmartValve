@@ -33,6 +33,7 @@
 // ==================== THRESHOLD ====================
 #define SOUND_THRESHOLD_DB 80.0f
 #define RPM_THRESHOLD 1000
+#define RPM_OPEN_THRESHOLD 800 // RPM di bawah ini → buka (override hold)
 #define RPM_PPR 1 // Pulses Per Revolution
 
 // ==================== TIMING ====================
@@ -211,6 +212,7 @@ void processMode() {
 
   case MODE_NORMAL: {
     bool trigger = (soundTrigger && rpmTrigger);
+    bool rpmLow = (currentRPM < RPM_OPEN_THRESHOLD);
     switch (cyclePhase) {
     case PHASE_IDLE:
       servoOpen();
@@ -222,7 +224,12 @@ void processMode() {
       break;
     case PHASE_CLOSED_HOLD:
       servoClose();
-      if (now - phaseStartTime >= CYCLE_DURATION) {
+      // RPM drop = emergency override: buka langsung
+      if (rpmLow) {
+        servoOpen();
+        cyclePhase = PHASE_OPEN_HOLD;
+        phaseStartTime = now;
+      } else if (now - phaseStartTime >= CYCLE_DURATION) {
         // 60s habis: cek apakah trigger sudah reda
         if (!trigger) {
           servoOpen();
@@ -246,6 +253,7 @@ void processMode() {
 
   case MODE_BURU: {
     bool trigger = !rpmTrigger;
+    bool rpmLow = (currentRPM < RPM_OPEN_THRESHOLD);
     switch (cyclePhase) {
     case PHASE_IDLE:
       servoOpen();
@@ -257,7 +265,11 @@ void processMode() {
       break;
     case PHASE_CLOSED_HOLD:
       servoClose();
-      if (now - phaseStartTime >= CYCLE_DURATION) {
+      if (rpmLow) {
+        servoOpen();
+        cyclePhase = PHASE_OPEN_HOLD;
+        phaseStartTime = now;
+      } else if (now - phaseStartTime >= CYCLE_DURATION) {
         if (!trigger) {
           servoOpen();
           cyclePhase = PHASE_OPEN_HOLD;
