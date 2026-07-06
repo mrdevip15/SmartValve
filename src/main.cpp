@@ -252,7 +252,7 @@ void checkButtons() {
   for (uint8_t i = 0; i < 3; i++) {
     bool reading = digitalRead(buttons[i].pin);
     if (reading == HIGH) {
-      if (buttons[i].confidence < 8)
+      if (buttons[i].confidence < 30)
         buttons[i].confidence++;
     } else {
       if (buttons[i].confidence > 0)
@@ -260,9 +260,9 @@ void checkButtons() {
     }
 
     bool currentState = buttons[i].stableState;
-    if (buttons[i].confidence > 5)
+    if (buttons[i].confidence >= 30)
       currentState = HIGH;
-    else if (buttons[i].confidence < 2)
+    else if (buttons[i].confidence < 15)
       currentState = LOW;
 
     if (currentState != buttons[i].stableState) {
