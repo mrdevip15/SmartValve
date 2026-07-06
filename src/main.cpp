@@ -226,13 +226,10 @@ void processMode() {
         cyclePhase = PHASE_OPEN_HOLD;
         phaseStartTime = now;
       } else if (now - phaseStartTime >= CYCLE_DURATION) {
-        if (!trigger) {
-          servoOpen();
-          cyclePhase = PHASE_OPEN_HOLD;
-          phaseStartTime = now;
-        } else {
-          phaseStartTime = now;
-        }
+        // 60s habis: alternating paksa buka
+        servoOpen();
+        cyclePhase = PHASE_OPEN_HOLD;
+        phaseStartTime = now;
       }
       break;
     case PHASE_OPEN_HOLD:
@@ -265,15 +262,10 @@ void processMode() {
         cyclePhase = PHASE_OPEN_HOLD;
         phaseStartTime = now;
       } else if (now - phaseStartTime >= CYCLE_DURATION) {
-        // 60s habis: cek apakah trigger sudah reda
-        if (!trigger) {
-          servoOpen();
-          cyclePhase = PHASE_OPEN_HOLD;
-          phaseStartTime = now;
-        } else {
-          // Masih trigger, hold tertutup 60s lagi
-          phaseStartTime = now;
-        }
+        // 60s habis: alternating paksa buka (tidak boleh tutup selamanya)
+        servoOpen();
+        cyclePhase = PHASE_OPEN_HOLD;
+        phaseStartTime = now;
       }
       break;
     case PHASE_OPEN_HOLD:
@@ -305,13 +297,10 @@ void processMode() {
         cyclePhase = PHASE_OPEN_HOLD;
         phaseStartTime = now;
       } else if (now - phaseStartTime >= CYCLE_DURATION) {
-        if (!trigger) {
-          servoOpen();
-          cyclePhase = PHASE_OPEN_HOLD;
-          phaseStartTime = now;
-        } else {
-          phaseStartTime = now;
-        }
+        // 60s habis: alternating paksa buka
+        servoOpen();
+        cyclePhase = PHASE_OPEN_HOLD;
+        phaseStartTime = now;
       }
       break;
     case PHASE_OPEN_HOLD:
