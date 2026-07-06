@@ -211,25 +211,43 @@ void processMode() {
     lcd.noBacklight();
     break;
 
-  case MODE_IDLE:
-    cyclePhase = PHASE_IDLE;
-    if (soundTrigger) {
-      if (!mode1HoldActive) {
+  case MODE_IDLE: {
+    bool trigger = soundTrigger;
+    bool rpmLow = (currentRPM < RPM_OPEN_THRESHOLD);
+    switch (cyclePhase) {
+    case PHASE_IDLE:
+      servoOpen();
+      if (trigger) {
         servoClose();
-        mode1HoldActive = true;
+        cyclePhase = PHASE_CLOSED_HOLD;
+        phaseStartTime = now;
       }
-      mode1CloseStart = now;
-    } else {
-      if (mode1HoldActive) {
-        if (now - mode1CloseStart >= MODE1_CLOSE_HOLD) {
-          servoOpen();
-          mode1HoldActive = false;
-        }
-      } else {
+      break;
+    case PHASE_CLOSED_HOLD:
+      servoClose();
+      if (rpmLow) {
         servoOpen();
+        cyclePhase = PHASE_OPEN_HOLD;
+        phaseStartTime = now;
+      } else if (now - phaseStartTime >= CYCLE_DURATION) {
+        if (!trigger) {
+          servoOpen();
+          cyclePhase = PHASE_OPEN_HOLD;
+          phaseStartTime = now;
+        } else {
+          phaseStartTime = now;
+        }
       }
+      break;
+    case PHASE_OPEN_HOLD:
+      servoOpen();
+      if (now - phaseStartTime >= CYCLE_DURATION) {
+        cyclePhase = PHASE_IDLE;
+      }
+      break;
     }
     break;
+  }
 
   case MODE_NORMAL: {
     bool trigger = (soundTrigger && rpmTrigger);
