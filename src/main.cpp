@@ -203,8 +203,13 @@ void processMode() {
   }
 
   // Lampu merah: motor berhenti (RPM ~0) → servo setengah, reset cycle
+  // Saat stop dari BURU → auto kembali ke NORMAL (siap untuk run berikutnya)
   bool rpmStopped = (currentRPM < RPM_STOPPED);
   if (rpmStopped && (currentMode == MODE_NORMAL || currentMode == MODE_BURU)) {
+    if (currentMode == MODE_BURU) {
+      currentMode = MODE_NORMAL;
+      Serial.println(F("AUTO -> NORM (stop)"));
+    }
     cyclePhase = PHASE_IDLE;
     servoHalf();
     return; // skip state machine, tunggu RPM naik
