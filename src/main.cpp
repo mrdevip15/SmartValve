@@ -93,6 +93,7 @@ SystemMode currentMode = MODE_IDLE;
 unsigned long lastModeChange = 0;
 CyclePhase cyclePhase = PHASE_IDLE;
 unsigned long phaseStartTime = 0;
+unsigned long buruLowRPMStart = 0; // Timer: kapan RPM mulai < 800 saat BURU
 unsigned long lastLCDUpdate = 0;
 int servoPos = SERVO_OPEN;
 
@@ -200,6 +201,24 @@ void processMode() {
     currentMode = MODE_BURU;
     resetCycle();
     Serial.println(F("AUTO -> BURU"));
+  }
+
+  // Auto-switch BURU -> NORMAL: RPM<800 sustained 3 detik (tanpa stop)
+  if (currentMode == MODE_BURU) {
+    if (currentRPM < RPM_OPEN_THRESHOLD) {
+      if (buruLowRPMStart == 0) {
+        buruLowRPMStart = now;
+      } else if (now - buruLowRPMStart >= 3000UL) {
+        currentMode = MODE_NORMAL;
+        resetCycle();
+        buruLowRPMStart = 0;
+        Serial.println(F("AUTO -> NORM (low RPM)"));
+      }
+    } else {
+      buruLowRPMStart = 0;
+    }
+  } else {
+    buruLowRPMStart = 0;
   }
 
   // Lampu merah: motor berhenti (RPM ~0) → servo setengah, reset cycle
