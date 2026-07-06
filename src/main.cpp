@@ -33,11 +33,11 @@
 
 // ==================== THRESHOLD ====================
 #define SOUND_THRESHOLD_DB 80.0f
-#define RPM_THRESHOLD 1000
+#define RPM_THRESHOLD 1250
 #define RPM_OPEN_THRESHOLD 800 // RPM di bawah ini → buka (override hold)
-#define RPM_BURU_TRIGGER 1050  // RPM di atas ini → auto-switch ke BURU
-#define RPM_STOPPED 50         // RPM di bawah ini → motor berhenti (lampu merah)
-#define RPM_PPR 1 // Pulses Per Revolution
+#define RPM_BURU_TRIGGER 1300  // RPM di atas isni → auto-switch ke BURU
+#define RPM_STOPPED 50 // RPM di bawah ini → motor berhenti (lampu merah)
+#define RPM_PPR 1      // Pulses Per Revolution
 
 // ==================== TIMING ====================
 #define SAMPLE_INTERVAL 100UL // Hitung moving average tiap 100ms
