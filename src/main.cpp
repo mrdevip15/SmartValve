@@ -42,7 +42,6 @@
 #define AVG_WINDOW 10         // Window 1 detik (10 x 100ms)
 #define LCD_INTERVAL 300UL    // LCD update lebih cepat biar smooth
 #define RPM_TIMEOUT_MS 10000UL
-#define MODE1_CLOSE_HOLD 1000UL
 #define CYCLE_DURATION 60000UL
 #define DEBOUNCE_DELAY 150UL
 #define RPM_DEBOUNCE_MS 10 // Heavy filter 10ms
@@ -92,8 +91,6 @@ SystemMode currentMode = MODE_IDLE;
 unsigned long lastModeChange = 0;
 CyclePhase cyclePhase = PHASE_IDLE;
 unsigned long phaseStartTime = 0;
-unsigned long mode1CloseStart = 0;
-bool mode1HoldActive = false;
 unsigned long lastLCDUpdate = 0;
 int servoPos = SERVO_OPEN;
 
@@ -206,7 +203,6 @@ void processMode() {
   case MODE_OFF:
     // Soft off: servo buka (posisi aman), LCD backlight mati, trigger di-ignore
     cyclePhase = PHASE_IDLE;
-    mode1HoldActive = false;
     servoOpen();
     lcd.noBacklight();
     break;
@@ -353,7 +349,6 @@ void checkButtons() {
           (millis() - lastModeChange) > 800UL) {
         buttons[i].actionTaken = true;
         lastModeChange = millis();
-        mode1HoldActive = false;
         resetCycle();
         for (uint8_t j = 0; j < 3; j++)
           if (j != i)
