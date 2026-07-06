@@ -75,11 +75,16 @@ unsigned long soundWindowStart = 0;
 uint16_t p2pBuf[P2P_AVG_COUNT] = {0};
 uint8_t p2pIdx = 0;
 
+enum CyclePhase : uint8_t {
+  PHASE_IDLE = 0,
+  PHASE_CLOSED_HOLD = 1,
+  PHASE_OPEN_HOLD = 2
+};
+
 SystemMode currentMode = MODE_IDLE;
 unsigned long lastModeChange = 0;
-unsigned long cycleStartTime = 0;
-bool isCycleActive = false;
-bool isClosingPhase = false;
+CyclePhase cyclePhase = PHASE_IDLE;
+unsigned long phaseStartTime = 0;
 unsigned long mode1CloseStart = 0;
 bool mode1HoldActive = false;
 unsigned long lastLCDUpdate = 0;
@@ -174,8 +179,7 @@ inline void servoOpen() { servoWrite(SERVO_OPEN); }
 inline void servoClose() { servoWrite(SERVO_CLOSE); }
 
 void resetCycle() {
-  isCycleActive = false;
-  isClosingPhase = false;
+  cyclePhase = PHASE_IDLE;
   servoOpen();
 }
 
@@ -186,7 +190,7 @@ void processMode() {
 
   switch (currentMode) {
   case MODE_IDLE:
-    isCycleActive = false;
+    cyclePhase = PHASE_IDLE;
     if (soundTrigger) {
       if (!mode1HoldActive) {
         servoClose();
@@ -205,46 +209,73 @@ void processMode() {
     }
     break;
 
-  case MODE_NORMAL:
-    if (soundTrigger && rpmTrigger) {
-      if (!isCycleActive) {
-        isCycleActive = true;
-        isClosingPhase = true;
-        cycleStartTime = now;
+  case MODE_NORMAL: {
+    bool trigger = (soundTrigger && rpmTrigger);
+    switch (cyclePhase) {
+    case PHASE_IDLE:
+      servoOpen();
+      if (trigger) {
         servoClose();
+        cyclePhase = PHASE_CLOSED_HOLD;
+        phaseStartTime = now;
       }
-    } else {
-      if (isCycleActive)
-        resetCycle();
-      else
-        servoOpen();
-    }
-    break;
-
-  case MODE_BURU:
-    if (!rpmTrigger) {
-      if (!isCycleActive) {
-        isCycleActive = true;
-        isClosingPhase = true;
-        cycleStartTime = now;
-        servoClose();
+      break;
+    case PHASE_CLOSED_HOLD:
+      servoClose();
+      if (now - phaseStartTime >= CYCLE_DURATION) {
+        // 60s habis: cek apakah trigger sudah reda
+        if (!trigger) {
+          servoOpen();
+          cyclePhase = PHASE_OPEN_HOLD;
+          phaseStartTime = now;
+        } else {
+          // Masih trigger, hold tertutup 60s lagi
+          phaseStartTime = now;
+        }
       }
-    } else {
-      if (isCycleActive)
-        resetCycle();
-      else
-        servoOpen();
+      break;
+    case PHASE_OPEN_HOLD:
+      servoOpen();
+      if (now - phaseStartTime >= CYCLE_DURATION) {
+        cyclePhase = PHASE_IDLE;
+      }
+      break;
     }
     break;
   }
 
-  if (isCycleActive && (now - cycleStartTime >= CYCLE_DURATION)) {
-    isClosingPhase = !isClosingPhase;
-    cycleStartTime = now;
-    if (isClosingPhase)
-      servoClose();
-    else
+  case MODE_BURU: {
+    bool trigger = !rpmTrigger;
+    switch (cyclePhase) {
+    case PHASE_IDLE:
       servoOpen();
+      if (trigger) {
+        servoClose();
+        cyclePhase = PHASE_CLOSED_HOLD;
+        phaseStartTime = now;
+      }
+      break;
+    case PHASE_CLOSED_HOLD:
+      servoClose();
+      if (now - phaseStartTime >= CYCLE_DURATION) {
+        if (!trigger) {
+          servoOpen();
+          cyclePhase = PHASE_OPEN_HOLD;
+          phaseStartTime = now;
+        } else {
+          phaseStartTime = now;
+        }
+      }
+      break;
+    case PHASE_OPEN_HOLD:
+      servoOpen();
+      if (now - phaseStartTime >= CYCLE_DURATION) {
+        cyclePhase = PHASE_IDLE;
+      }
+      break;
+    }
+    break;
+  }
   }
 }
 
