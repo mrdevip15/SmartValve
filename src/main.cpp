@@ -31,8 +31,8 @@
 #define DB_MAX 120.0f
 
 // ==================== THRESHOLD ====================
-#define SOUND_THRESHOLD_DB 75.0f
-#define RPM_THRESHOLD 2500
+#define SOUND_THRESHOLD_DB 80.0f
+#define RPM_THRESHOLD 1000
 #define RPM_PPR 1 // Pulses Per Revolution
 
 // ==================== TIMING ====================
