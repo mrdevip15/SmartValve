@@ -34,6 +34,7 @@
 #define SOUND_THRESHOLD_DB 80.0f
 #define RPM_THRESHOLD 1000
 #define RPM_OPEN_THRESHOLD 800 // RPM di bawah ini → buka (override hold)
+#define RPM_BURU_TRIGGER 1050  // RPM di atas ini → auto-switch ke BURU
 #define RPM_PPR 1 // Pulses Per Revolution
 
 // ==================== TIMING ====================
@@ -54,7 +55,12 @@
 LiquidCrystal_I2C lcd(0x27, 16, 2);
 Servo katupServo;
 
-enum SystemMode : uint8_t { MODE_IDLE = 1, MODE_NORMAL = 2, MODE_BURU = 3 };
+enum SystemMode : uint8_t {
+  MODE_OFF = 0,
+  MODE_IDLE = 1,
+  MODE_NORMAL = 2,
+  MODE_BURU = 3
+};
 
 // ==================== STATE GLOBAL ====================
 volatile uint16_t pulseCount = 0;
@@ -189,7 +195,22 @@ void processMode() {
   bool soundTrigger = (currentDB > SOUND_THRESHOLD_DB);
   bool rpmTrigger = (currentRPM > RPM_THRESHOLD);
 
+  // Auto-switch NORMAL -> BURU saat RPM tinggi
+  if (currentMode == MODE_NORMAL && currentRPM > RPM_BURU_TRIGGER) {
+    currentMode = MODE_BURU;
+    resetCycle();
+    Serial.println(F("AUTO -> BURU"));
+  }
+
   switch (currentMode) {
+  case MODE_OFF:
+    // Soft off: servo buka (posisi aman), LCD backlight mati, trigger di-ignore
+    cyclePhase = PHASE_IDLE;
+    mode1HoldActive = false;
+    servoOpen();
+    lcd.noBacklight();
+    break;
+
   case MODE_IDLE:
     cyclePhase = PHASE_IDLE;
     if (soundTrigger) {
@@ -314,12 +335,24 @@ void checkButtons() {
           (millis() - lastModeChange) > 800UL) {
         buttons[i].actionTaken = true;
         lastModeChange = millis();
-        currentMode = (SystemMode)(i + 1);
         mode1HoldActive = false;
         resetCycle();
         for (uint8_t j = 0; j < 3; j++)
           if (j != i)
             buttons[j].confidence = 0;
+
+        if (i == 0) {
+          // Tombol 1 -> IDLE
+          currentMode = MODE_IDLE;
+          lcd.backlight();
+        } else if (i == 1) {
+          // Tombol 2 -> NORMAL
+          currentMode = MODE_NORMAL;
+          lcd.backlight();
+        } else {
+          // Tombol 3 -> OFF (soft off)
+          currentMode = MODE_OFF;
+        }
         Serial.print(F("Mode: "));
         Serial.println(currentMode);
       }
@@ -336,12 +369,12 @@ void printDebug() {
     return;
   lastSerialDebug = now;
 
-  const char *modeNames[] = {"IDLE", "NORM", "BURU"};
+  const char *modeNames[] = {"OFF", "IDLE", "NORM", "BURU"};
   bool isClosed = (servoPos == SERVO_CLOSE);
   bool irState = digitalRead(IR_SENSOR_PIN);
 
   Serial.print(F("M:"));
-  Serial.print(modeNames[currentMode - 1]);
+  Serial.print(modeNames[currentMode]);
   Serial.print(F(" | RPM:"));
   Serial.print(currentRPM);
   Serial.print(F(" | IR:"));
@@ -359,9 +392,9 @@ void updateLCD() {
   lastLCDUpdate = now;
 
   lcd.setCursor(0, 0);
-  const char *modeNames[] = {"IDLE", "NORM", "BURU"};
+  const char *modeNames[] = {"OFF", "IDLE", "NORM", "BURU"};
   char row0[17];
-  snprintf(row0, sizeof(row0), "%-4s R:%-4u P:%-2u", modeNames[currentMode - 1],
+  snprintf(row0, sizeof(row0), "%-4s R:%-4u P:%-2u", modeNames[currentMode],
            currentRPM, lastPulses);
   lcd.print(row0);
 
