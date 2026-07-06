@@ -220,7 +220,6 @@ void processMode() {
 
   case MODE_IDLE: {
     bool trigger = soundTrigger;
-    bool rpmLow = (currentRPM < RPM_OPEN_THRESHOLD);
     switch (cyclePhase) {
     case PHASE_IDLE:
       servoOpen();
@@ -232,11 +231,7 @@ void processMode() {
       break;
     case PHASE_CLOSED_HOLD:
       servoClose();
-      if (rpmLow) {
-        servoOpen();
-        cyclePhase = PHASE_OPEN_HOLD;
-        phaseStartTime = now;
-      } else if (now - phaseStartTime >= CYCLE_DURATION) {
+      if (now - phaseStartTime >= CYCLE_DURATION) {
         // 60s habis: alternating paksa buka
         servoOpen();
         cyclePhase = PHASE_OPEN_HOLD;
