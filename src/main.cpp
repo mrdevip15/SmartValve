@@ -21,7 +21,7 @@
 
 // ==================== SERVO ====================
 #define SERVO_OPEN 0
-#define SERVO_CLOSE 95
+#define SERVO_CLOSE 100
 
 // ==================== KALIBRASI dB (MAX4466) ====================
 #define DB_REF 36.5f   // dB saat diam (matching user meter)
@@ -32,18 +32,18 @@
 
 // ==================== THRESHOLD ====================
 #define SOUND_THRESHOLD_DB 75.0f
-#define RPM_THRESHOLD 4000
+#define RPM_THRESHOLD 2500
 #define RPM_PPR 1 // Pulses Per Revolution
 
 // ==================== TIMING ====================
-#define SAMPLE_INTERVAL 100UL   // Hitung moving average tiap 100ms
-#define AVG_WINDOW      10      // Window 1 detik (10 x 100ms)
-#define LCD_INTERVAL 300UL      // LCD update lebih cepat biar smooth
+#define SAMPLE_INTERVAL 100UL // Hitung moving average tiap 100ms
+#define AVG_WINDOW 10         // Window 1 detik (10 x 100ms)
+#define LCD_INTERVAL 300UL    // LCD update lebih cepat biar smooth
 #define RPM_TIMEOUT_MS 10000UL
 #define MODE1_CLOSE_HOLD 1000UL
 #define CYCLE_DURATION 60000UL
 #define DEBOUNCE_DELAY 150UL
-#define RPM_DEBOUNCE_MS 10      // Heavy filter 10ms
+#define RPM_DEBOUNCE_MS 10 // Heavy filter 10ms
 
 // ==================== SOUND SAMPLING ====================
 #define SOUND_WINDOW_MS 150UL
@@ -109,34 +109,42 @@ void countPulse() {
 
 void sampleSound() {
   uint16_t s = analogRead(SOUND_PIN);
-  if (s > soundMax) soundMax = s;
-  if (s < soundMin) soundMin = s;
+  if (s > soundMax)
+    soundMax = s;
+  if (s < soundMin)
+    soundMin = s;
 
   unsigned long now = millis();
-  if (now - soundWindowStart < SOUND_WINDOW_MS) return;
+  if (now - soundWindowStart < SOUND_WINDOW_MS)
+    return;
   soundWindowStart = now;
 
   uint16_t p2p = (soundMax >= soundMin) ? (soundMax - soundMin) : 0;
-  soundMax = 0; soundMin = 1023;
+  soundMax = 0;
+  soundMin = 1023;
 
   p2pBuf[p2pIdx] = p2p;
   p2pIdx = (p2pIdx + 1) % P2P_AVG_COUNT;
 
   uint32_t sum = 0;
-  for (uint8_t i = 0; i < P2P_AVG_COUNT; i++) sum += p2pBuf[i];
+  for (uint8_t i = 0; i < P2P_AVG_COUNT; i++)
+    sum += p2pBuf[i];
   uint16_t p2pAvg = (uint16_t)(sum / P2P_AVG_COUNT);
   lastPeakToPeak = p2pAvg;
 
   float pp = (p2pAvg < 1) ? 1.0f : (float)p2pAvg;
   float db = DB_REF + DB_SCALE * log10f(pp / P2P_REF);
-  if (db < DB_MIN) db = DB_MIN;
-  if (db > DB_MAX) db = DB_MAX;
+  if (db < DB_MIN)
+    db = DB_MIN;
+  if (db > DB_MAX)
+    db = DB_MAX;
   currentDB = db;
 }
 
 void calculateRPM() {
   unsigned long now = millis();
-  if (now - lastRPMCalcTime < SAMPLE_INTERVAL) return;
+  if (now - lastRPMCalcTime < SAMPLE_INTERVAL)
+    return;
 
   noInterrupts();
   uint16_t pulsesThisSample = pulseCount;
@@ -206,8 +214,10 @@ void processMode() {
         servoClose();
       }
     } else {
-      if (isCycleActive) resetCycle();
-      else servoOpen();
+      if (isCycleActive)
+        resetCycle();
+      else
+        servoOpen();
     }
     break;
 
@@ -220,8 +230,10 @@ void processMode() {
         servoClose();
       }
     } else {
-      if (isCycleActive) resetCycle();
-      else servoOpen();
+      if (isCycleActive)
+        resetCycle();
+      else
+        servoOpen();
     }
     break;
   }
@@ -229,8 +241,10 @@ void processMode() {
   if (isCycleActive && (now - cycleStartTime >= CYCLE_DURATION)) {
     isClosingPhase = !isClosingPhase;
     cycleStartTime = now;
-    if (isClosingPhase) servoClose();
-    else servoOpen();
+    if (isClosingPhase)
+      servoClose();
+    else
+      servoOpen();
   }
 }
 
@@ -238,57 +252,74 @@ void checkButtons() {
   for (uint8_t i = 0; i < 3; i++) {
     bool reading = digitalRead(buttons[i].pin);
     if (reading == HIGH) {
-      if (buttons[i].confidence < 8) buttons[i].confidence++;
+      if (buttons[i].confidence < 8)
+        buttons[i].confidence++;
     } else {
-      if (buttons[i].confidence > 0) buttons[i].confidence--;
+      if (buttons[i].confidence > 0)
+        buttons[i].confidence--;
     }
 
     bool currentState = buttons[i].stableState;
-    if (buttons[i].confidence > 5) currentState = HIGH;
-    else if (buttons[i].confidence < 2) currentState = LOW;
+    if (buttons[i].confidence > 5)
+      currentState = HIGH;
+    else if (buttons[i].confidence < 2)
+      currentState = LOW;
 
     if (currentState != buttons[i].stableState) {
       buttons[i].stableState = currentState;
-      if (currentState == HIGH && !buttons[i].actionTaken && (millis() - lastModeChange) > 800UL) {
+      if (currentState == HIGH && !buttons[i].actionTaken &&
+          (millis() - lastModeChange) > 800UL) {
         buttons[i].actionTaken = true;
         lastModeChange = millis();
         currentMode = (SystemMode)(i + 1);
         mode1HoldActive = false;
         resetCycle();
-        for (uint8_t j = 0; j < 3; j++) if (j != i) buttons[j].confidence = 0;
-        Serial.print(F("Mode: ")); Serial.println(currentMode);
+        for (uint8_t j = 0; j < 3; j++)
+          if (j != i)
+            buttons[j].confidence = 0;
+        Serial.print(F("Mode: "));
+        Serial.println(currentMode);
       }
     }
-    if (currentState == LOW) buttons[i].actionTaken = false;
+    if (currentState == LOW)
+      buttons[i].actionTaken = false;
   }
 }
 
 unsigned long lastSerialDebug = 0;
 void printDebug() {
   unsigned long now = millis();
-  if (now - lastSerialDebug < 500) return;
+  if (now - lastSerialDebug < 500)
+    return;
   lastSerialDebug = now;
 
   const char *modeNames[] = {"IDLE", "NORM", "BURU"};
   bool isClosed = (servoPos == SERVO_CLOSE);
   bool irState = digitalRead(IR_SENSOR_PIN);
 
-  Serial.print(F("M:")); Serial.print(modeNames[currentMode - 1]);
-  Serial.print(F(" | RPM:")); Serial.print(currentRPM);
-  Serial.print(F(" | IR:")); Serial.print(irState ? F("H") : F("L"));
-  Serial.print(F(" | dB:")); Serial.print(currentDB, 1);
-  Serial.print(F(" | S:")); Serial.println(isClosed ? F("CLOSE") : F("OPEN"));
+  Serial.print(F("M:"));
+  Serial.print(modeNames[currentMode - 1]);
+  Serial.print(F(" | RPM:"));
+  Serial.print(currentRPM);
+  Serial.print(F(" | IR:"));
+  Serial.print(irState ? F("H") : F("L"));
+  Serial.print(F(" | dB:"));
+  Serial.print(currentDB, 1);
+  Serial.print(F(" | S:"));
+  Serial.println(isClosed ? F("CLOSE") : F("OPEN"));
 }
 
 void updateLCD() {
   unsigned long now = millis();
-  if (now - lastLCDUpdate < LCD_INTERVAL) return;
+  if (now - lastLCDUpdate < LCD_INTERVAL)
+    return;
   lastLCDUpdate = now;
 
   lcd.setCursor(0, 0);
   const char *modeNames[] = {"IDLE", "NORM", "BURU"};
   char row0[17];
-  snprintf(row0, sizeof(row0), "%-4s R:%-4u P:%-2u", modeNames[currentMode - 1], currentRPM, lastPulses);
+  snprintf(row0, sizeof(row0), "%-4s R:%-4u P:%-2u", modeNames[currentMode - 1],
+           currentRPM, lastPulses);
   lcd.print(row0);
 
   lcd.setCursor(0, 1);
@@ -297,7 +328,8 @@ void updateLCD() {
   bool isClosed = (servoPos == SERVO_CLOSE);
   bool irState = digitalRead(IR_SENSOR_PIN);
   char row1[17];
-  snprintf(row1, sizeof(row1), "%sdB %s IR:%c", dbBuf, isClosed ? "[C]" : "[O]", irState ? 'H' : 'L');
+  snprintf(row1, sizeof(row1), "%sdB %s IR:%c", dbBuf, isClosed ? "[C]" : "[O]",
+           irState ? 'H' : 'L');
   lcd.print(row1);
 }
 
